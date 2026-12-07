@@ -69,6 +69,20 @@ def test_utf8_wins_outright():
     assert tabular.detect_encoding("Año, Región".encode()) == "utf-8"
 
 
+@pytest.mark.parametrize(
+    ("fmt", "document"),
+    [
+        ("CSV", '"municipio","año"\r\n"Quibdó","2026"\r\n'),
+        ("JSON", '[{"municipio":"Quibdó","año":"2026"}]'),
+    ],
+)
+async def test_utf8_signature_is_not_part_of_the_data(httpx_mock, fmt, document):
+    httpx_mock.add_response(url=ANY, content=document.encode("utf-8-sig"))
+    result = await tabular.read_resource_file(URL, fmt)
+    assert result["columns"] == ["municipio", "año"]
+    assert result["rows"] == [{"municipio": "Quibdó", "año": "2026"}]
+
+
 def test_the_decoding_that_recovers_the_most_spanish_wins():
     """CP850 and CP437 are what Excel emits on a Latin American Windows.
 
@@ -98,6 +112,7 @@ def test_mojibake_scoring_prefers_recovered_spanish():
         b"<!DOCTYPE html>\n<html><body>Inicie sesion</body></html>",
         b"<html lang='es'><head><title>Error</title></head>",
         b"  \n <head>algo</head>",
+        "<!doctype html><title>Portal</title>".encode("utf-8-sig"),
     ],
 )
 def test_html_is_recognised(body):
