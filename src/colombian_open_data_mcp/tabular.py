@@ -40,6 +40,7 @@ portal's own catalogue for the address.
 
 from __future__ import annotations
 
+import codecs
 import csv
 import io
 import json
@@ -133,6 +134,8 @@ def detect_encoding(data: bytes) -> str:
     Otherwise the candidates compete on :func:`mojibake_score` and the bytes
     decide, rather than a confidence number deciding for them.
     """
+    if data.startswith(codecs.BOM_UTF8):
+        return "utf-8-sig"
     if not data:
         return "utf-8"
     try:
@@ -157,7 +160,7 @@ def looks_like_html(data: bytes) -> bool:
     and a row count, which a model would report as data. Detecting it costs
     nothing and turns a silent wrong answer into an explicit one.
     """
-    head = data[:1024].lstrip().lower()
+    head = data[:1024].removeprefix(codecs.BOM_UTF8).lstrip().lower()
     return (
         head.startswith(b"<!doctype html") or head.startswith(b"<html") or b"<head>" in head[:200]
     )
